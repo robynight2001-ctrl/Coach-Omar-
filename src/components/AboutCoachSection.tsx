@@ -11,13 +11,19 @@ interface AboutCoachSectionProps {
 
 export const AboutCoachSection: React.FC<AboutCoachSectionProps> = ({ data, onJoinClick }) => {
   const { t, isRTL } = useLanguage();
+  const [primaryImgError, setPrimaryImgError] = React.useState(false);
+  const [secondaryImgError, setSecondaryImgError] = React.useState(false);
 
-  const coachPhotoSrc =
-    data.primaryPhoto ||
-    data.primaryImage ||
-    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop';
+  const coachPhotoSrc = data.primaryPhoto || data.primaryImage || '';
+  const secondaryPhotoSrc = data.secondaryPhoto || data.secondaryImage || '';
 
-  const secondaryPhotoSrc = data.secondaryPhoto || data.secondaryImage;
+  React.useEffect(() => {
+    setPrimaryImgError(false);
+  }, [coachPhotoSrc]);
+
+  React.useEffect(() => {
+    setSecondaryImgError(false);
+  }, [secondaryPhotoSrc]);
   const rawCoachName = data.coachName || t.about.coachName;
   const coachDisplayName = replaceLegacyBrandText(rawCoachName);
 
@@ -67,18 +73,19 @@ export const AboutCoachSection: React.FC<AboutCoachSectionProps> = ({ data, onJo
 
               {/* Primary Image Container */}
               <div className="relative z-10 bg-neutral-900 overflow-hidden rounded-sm shadow-2xl aspect-[4/5]">
-                <img
-                  src={coachPhotoSrc}
-                  alt={coachDisplayName}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (target.src !== 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop') {
-                      target.src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop';
-                    }
-                  }}
-                  className="w-full h-full object-cover object-center filter grayscale-[15%] contrast-110 group-hover:scale-105 transition-transform duration-700"
-                />
+                {coachPhotoSrc && !primaryImgError ? (
+                  <img
+                    src={coachPhotoSrc}
+                    alt={coachDisplayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setPrimaryImgError(true)}
+                    className="w-full h-full object-cover object-center filter grayscale-[15%] contrast-110 group-hover:scale-105 transition-transform duration-700"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-neutral-900 via-neutral-950 to-black flex items-center justify-center">
+                    <Flame className="w-16 h-16 text-[#E50914]/35" />
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent pointer-events-none" />
 
                 {/* Bottom Photo Overlay Tag */}
@@ -98,18 +105,13 @@ export const AboutCoachSection: React.FC<AboutCoachSectionProps> = ({ data, onJo
               </div>
 
               {/* Secondary floating thumbnail on large screens */}
-              {secondaryPhotoSrc && (
+              {secondaryPhotoSrc && !secondaryImgError && (
                 <div className={`hidden xl:block absolute -bottom-6 ${isRTL ? '-left-6' : '-right-6'} z-20 w-36 h-44 bg-black p-1 rounded-sm border-2 border-neutral-700 shadow-2xl overflow-hidden`}>
                   <img
                     src={secondaryPhotoSrc}
                     alt="Coaching session"
                     referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      if (target.src !== 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=800&auto=format&fit=crop') {
-                        target.src = 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=800&auto=format&fit=crop';
-                      }
-                    }}
+                    onError={() => setSecondaryImgError(true)}
                     className="w-full h-full object-cover rounded-xs"
                   />
                 </div>

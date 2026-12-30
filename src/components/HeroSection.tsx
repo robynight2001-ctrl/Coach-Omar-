@@ -28,21 +28,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ data, onJoinClick }) =
     <section className="relative min-h-[90vh] sm:min-h-screen w-full flex items-center justify-center overflow-hidden bg-black pt-24 pb-16 sm:pt-28 sm:pb-20">
       {/* Background Media (Image or Video) with Dark Atmosphere */}
       <div className="absolute inset-0 z-0">
-        {data.mediaType === 'video' ? (
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-cover object-center"
-            src={data.mediaUrl}
-          />
+        {data.mediaUrl ? (
+          data.mediaType === 'video' ? (
+            <video
+              autoPlay
+              muted
+              loop
+              playsInline
+              className="w-full h-full object-cover object-center"
+              src={data.mediaUrl}
+            />
+          ) : (
+            <img
+              src={data.mediaUrl}
+              alt="Coach Omar Elattar Fitness"
+              className="w-full h-full object-cover object-center sm:object-top transform scale-105 transition-transform duration-1000 ease-out"
+            />
+          )
         ) : (
-          <img
-            src={data.mediaUrl}
-            alt="Coach Omar Elattar Fitness"
-            className="w-full h-full object-cover object-center sm:object-top transform scale-105 transition-transform duration-1000 ease-out"
-          />
+          <div className="w-full h-full bg-gradient-to-b from-neutral-950 via-[#0b0b0b] to-[#0b0b0b]" />
         )}
 
         {/* Dynamic Dark Overlay for Background Image/Video Controlled via Admin */}

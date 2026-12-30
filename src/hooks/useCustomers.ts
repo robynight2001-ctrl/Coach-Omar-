@@ -35,6 +35,13 @@ export function useCustomers(enabled = false) {
   const [customers, setCustomers] = useState<CustomerRegistration[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const retry = () => {
+    setError(null);
+    setLoading(true);
+    setRetryToken((prev) => prev + 1);
+  };
 
   useEffect(() => {
     // Only subscribe to customer records while an admin session is active
@@ -45,6 +52,8 @@ export function useCustomers(enabled = false) {
       return;
     }
 
+    let isActive = true;
+    let receivedServer = false;
     setLoading(true);
     setError(null);
 
@@ -56,7 +65,16 @@ export function useCustomers(enabled = false) {
       );
       const unsubscribe = onSnapshot(
         q,
+        { includeMetadataChanges: true },
         (snapshot) => {
+          if (!isActive) return;
+
+          // Wait for server snapshot before declaring dashboard customer list loaded
+          if (snapshot.metadata.fromCache && !receivedServer) {
+            return;
+          }
+          receivedServer = true;
+
           const loaded: CustomerRegistration[] = [];
           snapshot.forEach((docSnap) => {
             const data = docSnap.data() as CustomerRegistration;
@@ -70,6 +88,7 @@ export function useCustomers(enabled = false) {
           setError(null);
         },
         (err) => {
+          if (!isActive) return;
           try {
             handleFirestoreError(err, OperationType.LIST, COLLECTION_NAME);
           } catch {
@@ -80,7 +99,10 @@ export function useCustomers(enabled = false) {
         }
       );
 
-      return () => unsubscribe();
+      return () => {
+        isActive = false;
+        unsubscribe();
+      };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to initialize Firestore';
       try {
@@ -91,7 +113,7 @@ export function useCustomers(enabled = false) {
       setError(message);
       setLoading(false);
     }
-  }, [enabled]);
+  }, [enabled, retryToken]);
 
   const addCustomer = async (
     data: Omit<CustomerRegistration, 'id' | 'createdAt' | 'createdAtTimestamp' | 'status'>
@@ -183,6 +205,7 @@ export function useCustomers(enabled = false) {
     customers,
     loading,
     error,
+    retry,
     addCustomer,
     updateCustomerStatus,
     deleteCustomer,

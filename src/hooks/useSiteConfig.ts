@@ -4,7 +4,7 @@ import {
   setDoc,
   onSnapshot,
 } from 'firebase/firestore';
-import { db, OperationType, handleFirestoreError } from '../lib/firebase';
+import { db, waitForAuthReady, OperationType, handleFirestoreError } from '../lib/firebase';
 import { SiteConfig } from '../types/fitness';
 import { DEFAULT_SITE_CONFIG } from '../data/initialData';
 import { normalizePlan } from '../lib/planPricing';
@@ -19,6 +19,8 @@ import {
 const COLLECTION_NAME = 'site_config';
 const DOC_ID = 'main';
 const LOCAL_CACHE_KEY = 'coach_omar_elattar_fitness_config_v4';
+const INITIAL_SERVER_TIMEOUT_MS = 12000;
+const HERO_MEDIA_PRELOAD_TIMEOUT_MS = 2500;
 
 // Recursively normalize legacy brand name & placeholder WhatsApp strings on read (preserves all DB records & media)
 function normalizeLegacyBranding<T>(value: T): T {
@@ -62,148 +64,248 @@ function sanitizeForFirestore(obj: any): any {
   return obj;
 }
 
-// Deep merge helper that strictly preserves saved Firestore values
-function mergeWithDefaults(data: any): SiteConfig {
-  if (!data || typeof data !== 'object') {
-    return DEFAULT_SITE_CONFIG;
-  }
+/**
+ * Normalizes a real saved Firestore SiteConfig document WITHOUT substituting
+ * demo Unsplash images, demo plans, or demo transformations over saved values.
+ */
+function normalizeSavedConfig(data: any): SiteConfig {
+  const heroData = data?.hero && typeof data.hero === 'object' ? data.hero : {};
+  const aboutData = data?.about && typeof data.about === 'object' ? data.about : {};
+  const subData = data?.subscription && typeof data.subscription === 'object' ? data.subscription : {};
+  const calcData = data?.calculator && typeof data.calculator === 'object' ? data.calculator : {};
+  const plansData = data?.plans && typeof data.plans === 'object' ? data.plans : {};
+  const transData = data?.transformations && typeof data.transformations === 'object' ? data.transformations : {};
+  const choicesData = data?.choices && typeof data.choices === 'object' ? data.choices : {};
+  const contactData = data?.contact && typeof data.contact === 'object' ? data.contact : {};
+  const footerData = data?.footer && typeof data.footer === 'object' ? data.footer : {};
+
+  const resolvedPrimaryPhoto =
+    aboutData.primaryPhoto !== undefined
+      ? aboutData.primaryPhoto
+      : (aboutData.primaryImage ?? '');
+
+  const resolvedSecondaryPhoto =
+    aboutData.secondaryPhoto !== undefined
+      ? aboutData.secondaryPhoto
+      : (aboutData.secondaryImage ?? '');
 
   const merged: SiteConfig = {
-    ...DEFAULT_SITE_CONFIG,
-    ...data,
     hero: {
-      ...DEFAULT_SITE_CONFIG.hero,
-      ...(data.hero || {}),
+      badge: heroData.badge ?? '',
+      mainTitle: heroData.mainTitle ?? '',
+      highlightText: heroData.highlightText ?? '',
+      subheadline: heroData.subheadline ?? '',
+      buttonText: heroData.buttonText ?? '',
+      buttonLink: heroData.buttonLink ?? '#membership-plans',
+      mediaType: heroData.mediaType === 'video' ? 'video' : 'image',
+      mediaUrl: heroData.mediaUrl ?? '',
       overlayDarkness:
-        data.hero?.overlayDarkness !== undefined && data.hero?.overlayDarkness !== null
-          ? Number(data.hero.overlayDarkness)
-          : (DEFAULT_SITE_CONFIG.hero.overlayDarkness ?? 0),
+        heroData.overlayDarkness !== undefined && heroData.overlayDarkness !== null
+          ? Number(heroData.overlayDarkness)
+          : 0,
     },
     about: {
-      ...DEFAULT_SITE_CONFIG.about,
-      ...(data.about || {}),
-      primaryPhoto:
-        data.about?.primaryPhoto !== undefined
-          ? data.about.primaryPhoto
-          : (data.about?.primaryImage || DEFAULT_SITE_CONFIG.about.primaryPhoto),
-      primaryImage:
-        data.about?.primaryPhoto !== undefined
-          ? data.about.primaryPhoto
-          : (data.about?.primaryImage || DEFAULT_SITE_CONFIG.about.primaryPhoto),
-      secondaryPhoto:
-        data.about?.secondaryPhoto !== undefined
-          ? data.about.secondaryPhoto
-          : (data.about?.secondaryImage || DEFAULT_SITE_CONFIG.about.secondaryPhoto),
-      secondaryImage:
-        data.about?.secondaryPhoto !== undefined
-          ? data.about.secondaryPhoto
-          : (data.about?.secondaryImage || DEFAULT_SITE_CONFIG.about.secondaryPhoto),
-      paragraphs: Array.isArray(data.about?.paragraphs) && data.about.paragraphs.length > 0
-        ? data.about.paragraphs
-        : (data.about?.bioParagraph1 || data.about?.bioParagraph2)
-        ? [data.about.bioParagraph1, data.about.bioParagraph2].filter(Boolean)
-        : DEFAULT_SITE_CONFIG.about.paragraphs,
-      credentials: Array.isArray(data.about?.credentials)
-        ? data.about.credentials
-        : DEFAULT_SITE_CONFIG.about.credentials,
-      stats: Array.isArray(data.about?.stats)
-        ? data.about.stats
-        : DEFAULT_SITE_CONFIG.about.stats,
+      sectionTitle: aboutData.sectionTitle ?? '',
+      coachName: aboutData.coachName ?? '',
+      coachTitle: aboutData.coachTitle ?? undefined,
+      subtitle: aboutData.subtitle ?? '',
+      paragraphs: Array.isArray(aboutData.paragraphs)
+        ? aboutData.paragraphs
+        : (aboutData.bioParagraph1 || aboutData.bioParagraph2)
+        ? [aboutData.bioParagraph1, aboutData.bioParagraph2].filter(Boolean)
+        : [],
+      bioParagraph1: aboutData.bioParagraph1,
+      bioParagraph2: aboutData.bioParagraph2,
+      credentials: Array.isArray(aboutData.credentials) ? aboutData.credentials : [],
+      stats: Array.isArray(aboutData.stats) ? aboutData.stats : [],
+      primaryPhoto: resolvedPrimaryPhoto,
+      primaryImage: resolvedPrimaryPhoto,
+      secondaryPhoto: resolvedSecondaryPhoto,
+      secondaryImage: resolvedSecondaryPhoto,
+      signatureText: aboutData.signatureText ?? '',
     },
     subscription: {
-      ...DEFAULT_SITE_CONFIG.subscription,
-      ...(data.subscription || {}),
-      reels: Array.isArray(data.subscription?.reels)
-        ? data.subscription.reels
-        : DEFAULT_SITE_CONFIG.subscription.reels,
+      sectionTitle: subData.sectionTitle ?? '',
+      subtitle: subData.subtitle ?? '',
+      reels: Array.isArray(subData.reels) ? subData.reels : [],
     },
     calculator: {
-      ...DEFAULT_SITE_CONFIG.calculator,
-      ...(data.calculator || {}),
+      badge: calcData.badge ?? DEFAULT_SITE_CONFIG.calculator?.badge ?? '',
+      sectionTitle: calcData.sectionTitle ?? DEFAULT_SITE_CONFIG.calculator?.sectionTitle ?? '',
+      subtitle: calcData.subtitle ?? DEFAULT_SITE_CONFIG.calculator?.subtitle ?? '',
+      ctaText: calcData.ctaText ?? DEFAULT_SITE_CONFIG.calculator?.ctaText ?? '',
     },
     plans: {
-      ...DEFAULT_SITE_CONFIG.plans,
-      ...(data.plans || {}),
-      plans: Array.isArray(data.plans?.plans) && data.plans.plans.length > 0
-        ? data.plans.plans.map((p: any) => normalizePlan({
-            ...p,
-            imageUrl: p.imageUrl || p.image || '',
-            image: p.imageUrl || p.image || '',
-          }))
-        : DEFAULT_SITE_CONFIG.plans.plans.map(normalizePlan),
+      sectionTitle: plansData.sectionTitle ?? '',
+      subtitle: plansData.subtitle ?? '',
+      plans: Array.isArray(plansData.plans)
+        ? plansData.plans.map((p: any) =>
+            normalizePlan({
+              ...p,
+              imageUrl: p.imageUrl ?? p.image ?? '',
+              image: p.imageUrl ?? p.image ?? '',
+            })
+          )
+        : [],
     },
-    paymentInfo: data.paymentInfo || undefined,
+    paymentInfo: data?.paymentInfo || undefined,
     transformations: {
-      ...DEFAULT_SITE_CONFIG.transformations,
-      ...(data.transformations || {}),
-      items: Array.isArray(data.transformations?.items)
-        ? data.transformations.items
-        : data.transformations !== undefined
-        ? []
-        : DEFAULT_SITE_CONFIG.transformations.items,
+      badge: transData.badge ?? '',
+      sectionTitle: transData.sectionTitle ?? '',
+      subtitle: transData.subtitle ?? '',
+      items: Array.isArray(transData.items) ? transData.items : [],
     },
     choices: {
-      ...DEFAULT_SITE_CONFIG.choices,
-      ...(data.choices || {}),
-      features: Array.isArray(data.choices?.features)
-        ? data.choices.features
-        : DEFAULT_SITE_CONFIG.choices.features,
+      sectionTitle: choicesData.sectionTitle ?? '',
+      subtitle: choicesData.subtitle ?? '',
+      features: Array.isArray(choicesData.features) ? choicesData.features : [],
     },
     contact: {
-      ...DEFAULT_SITE_CONFIG.contact,
-      ...(data.contact || {}),
-      whatsappNumber: normalizeWhatsAppInternational(data.contact?.whatsappNumber || OFFICIAL_WHATSAPP_INTERNATIONAL),
+      sectionTitle: contactData.sectionTitle ?? '',
+      subtitle: contactData.subtitle ?? '',
+      backgroundImage: contactData.backgroundImage ?? '',
+      whatsappNumber: normalizeWhatsAppInternational(
+        contactData.whatsappNumber || OFFICIAL_WHATSAPP_INTERNATIONAL
+      ),
+      email: contactData.email ?? '',
       phone:
-        !data.contact?.phone || String(data.contact.phone).includes('100 000 0000') || String(data.contact.phone).includes('1000000000')
+        !contactData.phone ||
+        String(contactData.phone).includes('100 000 0000') ||
+        String(contactData.phone).includes('1000000000')
           ? OFFICIAL_WHATSAPP_DISPLAY
-          : replaceLegacyBrandText(String(data.contact.phone)),
+          : replaceLegacyBrandText(String(contactData.phone)),
+      location: contactData.location ?? '',
       socials: {
-        ...DEFAULT_SITE_CONFIG.contact.socials,
-        ...(data.contact?.socials || {}),
+        ...(contactData.socials || {}),
         whatsapp:
-          !data.contact?.socials?.whatsapp || String(data.contact.socials.whatsapp).includes('201000000000')
+          !contactData.socials?.whatsapp ||
+          String(contactData.socials.whatsapp).includes('201000000000')
             ? OFFICIAL_WHATSAPP_URL
-            : String(data.contact.socials.whatsapp),
+            : String(contactData.socials.whatsapp),
       },
     },
     footer: {
-      ...DEFAULT_SITE_CONFIG.footer,
-      ...(data.footer || {}),
+      brandName: footerData.brandName ?? '',
+      tagline: footerData.tagline ?? '',
+      copyrightText: footerData.copyrightText ?? '',
+      termsContent: footerData.termsContent ?? '',
+      privacyContent: footerData.privacyContent ?? '',
+      supportContent: footerData.supportContent ?? '',
     },
   };
 
   return normalizeLegacyBranding(merged);
 }
 
-export function useSiteConfig() {
-  // Load initial fallback from local cache if available
-  const [config, setConfig] = useState<SiteConfig>(() => {
-    try {
-      const cached = localStorage.getItem(LOCAL_CACHE_KEY);
-      if (cached) {
-        return mergeWithDefaults(JSON.parse(cached));
-      }
-    } catch {
-      // ignore
-    }
+/**
+ * Normalizes imported JSON config files (may be partial).
+ */
+function mergeForImport(data: any): SiteConfig {
+  if (!data || typeof data !== 'object') {
     return DEFAULT_SITE_CONFIG;
+  }
+  return normalizeSavedConfig({
+    ...DEFAULT_SITE_CONFIG,
+    ...data,
+    hero: { ...DEFAULT_SITE_CONFIG.hero, ...(data.hero || {}) },
+    about: { ...DEFAULT_SITE_CONFIG.about, ...(data.about || {}) },
+    subscription: { ...DEFAULT_SITE_CONFIG.subscription, ...(data.subscription || {}) },
+    calculator: { ...DEFAULT_SITE_CONFIG.calculator, ...(data.calculator || {}) },
+    plans: { ...DEFAULT_SITE_CONFIG.plans, ...(data.plans || {}) },
+    transformations: { ...DEFAULT_SITE_CONFIG.transformations, ...(data.transformations || {}) },
+    choices: { ...DEFAULT_SITE_CONFIG.choices, ...(data.choices || {}) },
+    contact: {
+      ...DEFAULT_SITE_CONFIG.contact,
+      ...(data.contact || {}),
+      socials: { ...DEFAULT_SITE_CONFIG.contact.socials, ...(data.contact?.socials || {}) },
+    },
+    footer: { ...DEFAULT_SITE_CONFIG.footer, ...(data.footer || {}) },
   });
+}
 
-  const latestConfigRef = useRef<SiteConfig>(config);
-  latestConfigRef.current = config;
+function readOfflineCache(): SiteConfig | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return normalizeSavedConfig(parsed);
+  } catch {
+    return null;
+  }
+}
 
-  const [loading, setLoading] = useState(true);
+function writeOfflineCache(cfg: SiteConfig): void {
+  try {
+    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(cfg));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/**
+ * Preloads the hero image before revealing the site so there is no pop-in or blank flash.
+ * Resolves immediately on video, empty URL, completion, error, or safety timeout.
+ */
+function preloadCriticalHeroMedia(cfg: SiteConfig): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  const url = cfg.hero?.mediaUrl?.trim();
+  if (!url || cfg.hero?.mediaType === 'video') {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+
+    const timer = setTimeout(done, HERO_MEDIA_PRELOAD_TIMEOUT_MS);
+    const img = new Image();
+    img.onload = done;
+    img.onerror = done;
+    img.src = url;
+    if (img.complete) {
+      done();
+    }
+  });
+}
+
+export type SiteConfigDataSource = 'server' | 'cache' | 'empty' | null;
+
+export function useSiteConfig() {
+  // NEVER seed initial state with DEFAULT_SITE_CONFIG or stale unverified cache.
+  // Content stays null until Firebase Auth + live Firestore data are verified ready.
+  const [config, setConfig] = useState<SiteConfig | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState<SiteConfigDataSource>(null);
+  const [hasOfflineFallback, setHasOfflineFallback] = useState<boolean>(() => Boolean(readOfflineCache()));
+  const [retryToken, setRetryToken] = useState<number>(0);
+
   const [syncStatus, setSyncStatus] = useState<'synced' | 'saving' | 'error'>('synced');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [hasSavedNotice, setHasSavedNotice] = useState(false);
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const isSavingRef = useRef(false);
+
+  const latestConfigRef = useRef<SiteConfig | null>(null);
+  latestConfigRef.current = config;
+
+  const offlineFallbackRef = useRef<SiteConfig | null>(null);
+  const isInitializedRef = useRef<boolean>(false);
+  const hasDirtyEditRef = useRef<boolean>(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isSavingRef = useRef<boolean>(false);
 
   // Save to Central Firestore Database
   const persistToFirestore = useCallback(async (newConfig: SiteConfig): Promise<{ success: boolean; error?: string }> => {
     setSyncStatus('saving');
     setSyncError(null);
     isSavingRef.current = true;
+    hasDirtyEditRef.current = false;
     try {
       const docRef = doc(db, COLLECTION_NAME, DOC_ID);
       const allowedPayload = {
@@ -230,13 +332,10 @@ export function useSiteConfig() {
       }
 
       await setDoc(docRef, sanitized);
-      
-      // Update local cache
-      try {
-        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(newConfig));
-      } catch {
-        // ignore
-      }
+
+      writeOfflineCache(newConfig);
+      offlineFallbackRef.current = newConfig;
+      setHasOfflineFallback(true);
 
       latestConfigRef.current = newConfig;
       setSyncStatus('synced');
@@ -264,6 +363,7 @@ export function useSiteConfig() {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
+    hasDirtyEditRef.current = true;
     setSyncStatus('saving');
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
@@ -273,7 +373,7 @@ export function useSiteConfig() {
 
   // Flush any pending debounced save immediately
   const flushPendingSave = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
-    if (debounceTimerRef.current) {
+    if (debounceTimerRef.current && latestConfigRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
       return await persistToFirestore(latestConfigRef.current);
@@ -281,10 +381,10 @@ export function useSiteConfig() {
     return { success: true };
   }, [persistToFirestore]);
 
-  // Ensure pending saves are flushed if window is closed or reloaded
+  // Ensure pending user edits are flushed if window is closed or reloaded
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (debounceTimerRef.current) {
+      if (debounceTimerRef.current && hasDirtyEditRef.current && latestConfigRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
         persistToFirestore(latestConfigRef.current);
@@ -294,75 +394,175 @@ export function useSiteConfig() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [persistToFirestore]);
 
-  // Real-time listener: Single Source of Truth in Firestore
+  // Parallel initialization: wait for Firebase Auth readiness AND live Firestore server snapshot.
+  // Never flash default/demo/stale cached data before Firestore confirms the latest saved state.
   useEffect(() => {
+    let isActive = true;
+    let resolvedInitial = false;
+    const authPromise = waitForAuthReady();
+
+    setLoading(true);
+    setLoadError(null);
+
+    // Timeout guard so a stalled connection shows the branded error/retry screen instead of hanging forever
+    const serverTimeoutId = setTimeout(() => {
+      if (!isActive || resolvedInitial) return;
+      const fallback = offlineFallbackRef.current || readOfflineCache();
+      setHasOfflineFallback(Boolean(fallback));
+      setLoadError('Connection timed out while loading saved data.');
+      setLoading(false);
+    }, INITIAL_SERVER_TIMEOUT_MS);
+
     const docRef = doc(db, COLLECTION_NAME, DOC_ID);
 
     const unsubscribe = onSnapshot(
       docRef,
-      (docSnap) => {
+      { includeMetadataChanges: true },
+      async (docSnap) => {
+        if (!isActive) return;
+
+        const fromCache = docSnap.metadata.fromCache;
+
         if (docSnap.exists()) {
-          const remoteData = docSnap.data();
-          const mergedConfig = mergeWithDefaults(remoteData);
-          
-          // Apply remote server data when no local save is actively in flight
-          if (!isSavingRef.current || !docSnap.metadata.hasPendingWrites) {
-            latestConfigRef.current = mergedConfig;
-            setConfig(mergedConfig);
-            try {
-              localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(mergedConfig));
-            } catch {
-              // ignore
-            }
+          const normalized = normalizeSavedConfig(docSnap.data());
+
+          // Save cached snapshot strictly for offline fallback — do NOT reveal it while waiting for server
+          if (fromCache && !resolvedInitial) {
+            offlineFallbackRef.current = normalized;
+            setHasOfflineFallback(true);
+            return;
           }
-          setSyncStatus('synced');
-          setLoading(false);
+
+          // Server snapshot (or live post-initialization update)
+          if (!resolvedInitial) {
+            resolvedInitial = true;
+            clearTimeout(serverTimeoutId);
+
+            // Finish auth check & preload critical hero media in parallel so first painted frame is final
+            await Promise.all([authPromise, preloadCriticalHeroMedia(normalized)]);
+            if (!isActive) return;
+
+            isInitializedRef.current = true;
+            latestConfigRef.current = normalized;
+            offlineFallbackRef.current = normalized;
+            setHasOfflineFallback(true);
+            writeOfflineCache(normalized);
+            setConfig(normalized);
+            setDataSource('server');
+            setSyncStatus('synced');
+            setSyncError(null);
+            setLoadError(null);
+            setLoading(false);
+            return;
+          }
+
+          // Subsequent real-time server updates: apply only when no local save is actively in flight
+          if (!isSavingRef.current && !hasDirtyEditRef.current && !docSnap.metadata.hasPendingWrites) {
+            latestConfigRef.current = normalized;
+            offlineFallbackRef.current = normalized;
+            writeOfflineCache(normalized);
+            setConfig(normalized);
+            setDataSource('server');
+            setSyncStatus('synced');
+          }
         } else {
-          // Document does not exist in Firestore yet: NEVER overwrite cloud DB with defaults from listener!
-          setLoading(false);
+          // Wait for server confirmation before concluding document does not exist
+          if (fromCache && !resolvedInitial) {
+            return;
+          }
+
+          if (!resolvedInitial) {
+            resolvedInitial = true;
+            clearTimeout(serverTimeoutId);
+            await authPromise;
+            if (!isActive) return;
+
+            // Document truly does not exist on the server yet.
+            // NEVER overwrite Firestore automatically with default values during initialization!
+            isInitializedRef.current = true;
+            latestConfigRef.current = DEFAULT_SITE_CONFIG;
+            setConfig(DEFAULT_SITE_CONFIG);
+            setDataSource('empty');
+            setSyncStatus('synced');
+            setLoadError(null);
+            setLoading(false);
+          }
         }
       },
       (error) => {
+        if (!isActive) return;
+        clearTimeout(serverTimeoutId);
         try {
           handleFirestoreError(error, OperationType.GET, `${COLLECTION_NAME}/${DOC_ID}`);
         } catch {
-          // Structured context already logged; fall back to cached/default config gracefully
+          // Structured context already logged
         }
+
+        const fallback = offlineFallbackRef.current || readOfflineCache();
+        setHasOfflineFallback(Boolean(fallback));
         setSyncStatus('error');
-        setSyncError(error?.message || 'فشل الاتصال بقاعدة البيانات');
-        setLoading(false);
+        const message = error?.message || 'Failed to connect to database.';
+        setSyncError(message);
+
+        if (!resolvedInitial) {
+          setLoadError(message);
+          setLoading(false);
+        }
       }
     );
 
     return () => {
+      isActive = false;
+      clearTimeout(serverTimeoutId);
       unsubscribe();
-      // On unmount, flush any pending save rather than dropping it
-      if (debounceTimerRef.current) {
+      // Only flush pending save on unmount if the user actually made an edit while initialized
+      if (debounceTimerRef.current && isInitializedRef.current && hasDirtyEditRef.current && latestConfigRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
         persistToFirestore(latestConfigRef.current);
       }
     };
-  }, [persistToFirestore]);
+  }, [retryToken, persistToFirestore]);
 
-  const updateConfig = useCallback((updater: Partial<SiteConfig> | ((prev: SiteConfig) => SiteConfig), immediate = false) => {
-    const prev = latestConfigRef.current;
-    const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
-    latestConfigRef.current = next;
-    setConfig(next);
-    
-    try {
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
+  const retry = useCallback(() => {
+    setLoadError(null);
+    setLoading(true);
+    setRetryToken((prev) => prev + 1);
+  }, []);
 
-    if (immediate) {
-      persistToFirestore(next);
-    } else {
-      triggerDebouncedSave(next);
+  const useOfflineCache = useCallback(() => {
+    const cached = offlineFallbackRef.current || readOfflineCache();
+    if (cached) {
+      isInitializedRef.current = true;
+      latestConfigRef.current = cached;
+      setConfig(cached);
+      setDataSource('cache');
+      setLoadError(null);
+      setLoading(false);
     }
-  }, [persistToFirestore, triggerDebouncedSave]);
+  }, []);
+
+  const updateConfig = useCallback(
+    (updater: Partial<SiteConfig> | ((prev: SiteConfig) => SiteConfig), immediate = false) => {
+      const prev = latestConfigRef.current;
+      if (!prev) return;
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      latestConfigRef.current = next;
+      setConfig(next);
+      writeOfflineCache(next);
+
+      if (immediate) {
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+        persistToFirestore(next);
+      } else {
+        triggerDebouncedSave(next);
+      }
+    },
+    [persistToFirestore, triggerDebouncedSave]
+  );
 
   const updateHero = useCallback((heroUpdates: Partial<SiteConfig['hero']>) => {
     updateConfig((prev) => ({ ...prev, hero: { ...prev.hero, ...heroUpdates } }));
@@ -386,11 +586,17 @@ export function useSiteConfig() {
   }, [updateConfig]);
 
   const updateSubscription = useCallback((subUpdates: Partial<SiteConfig['subscription']>) => {
-    updateConfig((prev) => ({ ...prev, subscription: { ...(prev.subscription || DEFAULT_SITE_CONFIG.subscription), ...subUpdates } }));
+    updateConfig((prev) => ({
+      ...prev,
+      subscription: { ...(prev.subscription || { sectionTitle: '', subtitle: '', reels: [] }), ...subUpdates },
+    }));
   }, [updateConfig]);
 
   const updateCalculator = useCallback((calcUpdates: Partial<NonNullable<SiteConfig['calculator']>>) => {
-    updateConfig((prev) => ({ ...prev, calculator: { ...(prev.calculator || DEFAULT_SITE_CONFIG.calculator), ...calcUpdates } }));
+    updateConfig((prev) => ({
+      ...prev,
+      calculator: { ...(prev.calculator || DEFAULT_SITE_CONFIG.calculator), ...calcUpdates },
+    }));
   }, [updateConfig]);
 
   const updatePlans = useCallback((plansUpdates: Partial<SiteConfig['plans']>) => {
@@ -403,6 +609,9 @@ export function useSiteConfig() {
 
   const deleteTransformation = useCallback(async (targetIdOrIndex: string | number): Promise<{ success: boolean; error?: string }> => {
     const currentConfig = latestConfigRef.current;
+    if (!currentConfig) {
+      return { success: false, error: 'Configuration not loaded yet.' };
+    }
     const currentItems = currentConfig.transformations?.items || [];
 
     const nextItems = typeof targetIdOrIndex === 'number'
@@ -419,11 +628,11 @@ export function useSiteConfig() {
 
     latestConfigRef.current = nextConfig;
     setConfig(nextConfig);
+    writeOfflineCache(nextConfig);
 
-    try {
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(nextConfig));
-    } catch {
-      // ignore
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
 
     return await persistToFirestore(nextConfig);
@@ -452,18 +661,24 @@ export function useSiteConfig() {
   }, [updateConfig]);
 
   const saveAllChangesImmediately = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
+    if (!latestConfigRef.current) {
+      return { success: false, error: 'Configuration not loaded yet.' };
+    }
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
     return await persistToFirestore(latestConfigRef.current);
   }, [persistToFirestore]);
 
   const resetToDefaults = useCallback(async () => {
+    latestConfigRef.current = DEFAULT_SITE_CONFIG;
     setConfig(DEFAULT_SITE_CONFIG);
     await persistToFirestore(DEFAULT_SITE_CONFIG);
   }, [persistToFirestore]);
 
   const exportConfigJSON = useCallback(() => {
+    if (!config) return;
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(config, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
@@ -476,7 +691,8 @@ export function useSiteConfig() {
   const importConfigJSON = useCallback(async (jsonString: string) => {
     try {
       const parsed = JSON.parse(jsonString);
-      const merged = mergeWithDefaults(parsed);
+      const merged = mergeForImport(parsed);
+      latestConfigRef.current = merged;
       setConfig(merged);
       await persistToFirestore(merged);
       return { success: true };
@@ -488,6 +704,11 @@ export function useSiteConfig() {
   return {
     config,
     loading,
+    loadError,
+    dataSource,
+    hasOfflineFallback,
+    retry,
+    useOfflineCache,
     syncStatus,
     syncError,
     updateConfig,

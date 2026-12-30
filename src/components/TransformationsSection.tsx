@@ -17,6 +17,11 @@ export const TransformationsSection: React.FC<TransformationsSectionProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const markImageFailed = (imgKey: string) => {
+    setFailedImages((prev) => (prev[imgKey] ? prev : { ...prev, [imgKey]: true }));
+  };
 
   const rawItems: TransformationItem[] = Array.isArray(data?.items) ? data.items : [];
 
@@ -180,9 +185,13 @@ export const TransformationsSection: React.FC<TransformationsSectionProps> = ({
                 const key = item.id || `trans-${idx}`;
                 const isSelected = idx === currentIndex;
 
-                // Determine Before & After URLs
-                const beforeImg = item.beforeImageUrl || item.imageUrl || 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=800&auto=format&fit=crop';
-                const afterImg = item.afterImageUrl || item.imageUrl || 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop';
+                // Determine Before & After URLs strictly from saved database records
+                const beforeImg = item.beforeImageUrl || item.imageUrl || '';
+                const afterImg = item.afterImageUrl || item.imageUrl || '';
+                const singleImg = item.imageUrl || beforeImg;
+                const beforeFailed = !beforeImg || failedImages[`${key}-before`];
+                const afterFailed = !afterImg || failedImages[`${key}-after`];
+                const singleFailed = !singleImg || failedImages[`${key}-single`];
                 const isSeparateSplit = Boolean(item.beforeImageUrl && item.afterImageUrl);
                 const sanitizedDesc = language === 'ar' ? item.description.replace(/عمر العطار/g, 'عمر العطار') : item.description;
 
@@ -207,16 +216,20 @@ export const TransformationsSection: React.FC<TransformationsSectionProps> = ({
                         <div className="w-full h-full flex items-stretch relative">
                           {/* Left Half: BEFORE */}
                           <div className="w-1/2 h-full relative overflow-hidden bg-neutral-950 border-r border-neutral-800">
-                            <img
-                              src={beforeImg}
-                              alt={`${item.name} - قبل (BEFORE)`}
-                              className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
-                              referrerPolicy="no-referrer"
-                              loading="lazy"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=800&auto=format&fit=crop';
-                              }}
-                            />
+                            {!beforeFailed ? (
+                              <img
+                                src={beforeImg}
+                                alt={`${item.name} - قبل (BEFORE)`}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
+                                referrerPolicy="no-referrer"
+                                loading="lazy"
+                                onError={() => markImageFailed(`${key}-before`)}
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-neutral-950">
+                                <Trophy className="w-8 h-8 text-neutral-700" />
+                              </div>
+                            )}
                             {/* Dark gradient for legibility */}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
 
@@ -228,16 +241,20 @@ export const TransformationsSection: React.FC<TransformationsSectionProps> = ({
 
                           {/* Right Half: AFTER */}
                           <div className="w-1/2 h-full relative overflow-hidden bg-neutral-950">
-                            <img
-                              src={afterImg}
-                              alt={`${item.name} - بعد (AFTER)`}
-                              className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
-                              referrerPolicy="no-referrer"
-                              loading="lazy"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop';
-                              }}
-                            />
+                            {!afterFailed ? (
+                              <img
+                                src={afterImg}
+                                alt={`${item.name} - بعد (AFTER)`}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
+                                referrerPolicy="no-referrer"
+                                loading="lazy"
+                                onError={() => markImageFailed(`${key}-after`)}
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-neutral-950">
+                                <Trophy className="w-8 h-8 text-neutral-700" />
+                              </div>
+                            )}
                             {/* Dark gradient for legibility */}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 pointer-events-none" />
 
@@ -258,16 +275,20 @@ export const TransformationsSection: React.FC<TransformationsSectionProps> = ({
                       ) : (
                         /* Single Composite / Direct 16:9 Image with Split Labels */
                         <div className="w-full h-full relative">
-                          <img
-                            src={item.imageUrl || beforeImg}
-                            alt={item.name}
-                            className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop';
-                            }}
-                          />
+                          {!singleFailed ? (
+                            <img
+                              src={singleImg}
+                              alt={item.name}
+                              className="w-full h-full object-cover object-center transition-transform duration-700 group-hover/card:scale-105"
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              onError={() => markImageFailed(`${key}-single`)}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-neutral-950">
+                              <Trophy className="w-10 h-10 text-neutral-700" />
+                            </div>
+                          )}
                           <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-black/30 pointer-events-none" />
                           
                           {/* Top Labels */}

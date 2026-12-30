@@ -18,6 +18,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { PlanCheckoutModal } from './components/PlanCheckoutModal';
 import { LegalModal } from './components/LegalModal';
+import { LoadingScreen } from './components/LoadingScreen';
 import { MembershipPlan } from './types/fitness';
 import { useLanguage } from './context/LanguageContext';
 
@@ -25,6 +26,11 @@ export default function App() {
   const { isRTL } = useLanguage();
   const {
     config,
+    loading: configLoading,
+    loadError: configLoadError,
+    hasOfflineFallback,
+    retry: retryConfigLoad,
+    useOfflineCache,
     syncStatus,
     hasSavedNotice,
     updateHero,
@@ -54,6 +60,9 @@ export default function App() {
 
   const {
     customers,
+    loading: customersLoading,
+    error: customersError,
+    retry: retryCustomers,
     addCustomer,
     updateCustomerStatus,
     deleteCustomer,
@@ -131,8 +140,21 @@ export default function App() {
     setIsCheckoutOpen(true);
   };
 
+  // Global initialization gate: never render default, demo, or stale content before Firebase data finishes loading
+  if (configLoading || !config) {
+    return (
+      <LoadingScreen
+        isError={Boolean(!configLoading && configLoadError)}
+        errorMessage={configLoadError}
+        onRetry={retryConfigLoad}
+        hasOfflineFallback={hasOfflineFallback}
+        onUseOfflineCache={useOfflineCache}
+      />
+    );
+  }
+
   return (
-    <div className={`min-h-screen bg-[#0b0b0b] text-neutral-100 flex flex-col ${isRTL ? "font-['Cairo',sans-serif]" : "font-['Montserrat',sans-serif]"} selection:bg-[#E50914] selection:text-white`}>
+    <div className={`min-h-screen bg-[#0b0b0b] text-neutral-100 flex flex-col animate-app-fade-in ${isRTL ? "font-['Cairo',sans-serif]" : "font-['Montserrat',sans-serif]"} selection:bg-[#E50914] selection:text-white`}>
       {/* Top Navbar */}
       <Navbar
         config={config}
@@ -215,6 +237,9 @@ export default function App() {
         exportConfigJSON={exportConfigJSON}
         importConfigJSON={importConfigJSON}
         customers={customers}
+        customersLoading={customersLoading}
+        customersError={customersError}
+        onRetryCustomers={retryCustomers}
         updateCustomerStatus={updateCustomerStatus}
         deleteCustomer={deleteCustomer}
       />

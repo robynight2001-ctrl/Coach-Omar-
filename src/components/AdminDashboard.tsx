@@ -72,6 +72,9 @@ interface AdminDashboardProps {
   exportConfigJSON: () => void;
   importConfigJSON: (jsonStr: string) => Promise<{ success: boolean; error?: string }> | { success: boolean; error?: string };
   customers: CustomerRegistration[];
+  customersLoading?: boolean;
+  customersError?: string | null;
+  onRetryCustomers?: () => void;
   updateCustomerStatus: (customerId: string, status: CustomerRegistration['status']) => Promise<{ success: boolean }>;
   deleteCustomer: (customerId: string) => Promise<{ success: boolean }>;
 }
@@ -101,6 +104,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   exportConfigJSON,
   importConfigJSON,
   customers,
+  customersLoading = false,
+  customersError = null,
+  onRetryCustomers,
   updateCustomerStatus,
   deleteCustomer,
 }) => {
@@ -443,7 +449,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Customers Table / List */}
-              {filteredCustomers.length === 0 ? (
+              {customersLoading ? (
+                <div className="bg-neutral-900/40 border border-neutral-800 rounded-lg p-12 text-center space-y-3">
+                  <div className="w-9 h-9 border-2 border-[#E50914] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <h4 className="font-heading font-black text-lg text-white">جارٍ تحميل بيانات العملاء من قاعدة البيانات...</h4>
+                  <p className="text-xs text-neutral-400">يرجى الانتظار لحظة حتى يتم جلب أحدث الطلبات المحفوظة.</p>
+                </div>
+              ) : customersError ? (
+                <div className="bg-red-950/30 border border-red-800/60 rounded-lg p-10 text-center space-y-3">
+                  <AlertCircle className="w-10 h-10 text-[#E50914] mx-auto" />
+                  <h4 className="font-heading font-black text-lg text-white">تعذر تحميل بيانات العملاء</h4>
+                  <p className="text-xs text-neutral-300 max-w-md mx-auto break-words" dir="ltr">{customersError}</p>
+                  {onRetryCustomers && (
+                    <button
+                      type="button"
+                      onClick={onRetryCustomers}
+                      className="inline-flex items-center gap-2 bg-[#E50914] hover:bg-[#FF1F2D] text-white font-heading font-black text-sm px-5 py-2.5 rounded-sm uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>إعادة المحاولة</span>
+                    </button>
+                  )}
+                </div>
+              ) : filteredCustomers.length === 0 ? (
                 <div className="bg-neutral-900/40 border border-neutral-800 rounded-lg p-12 text-center space-y-3">
                   <AlertCircle className="w-10 h-10 text-neutral-500 mx-auto" />
                   <h4 className="font-heading font-black text-lg text-white">لا توجد طلبات اشتراك مطابقة</h4>
@@ -2491,7 +2519,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="w-full h-full object-cover object-center"
                                     referrerPolicy="no-referrer"
                                     onError={(e) => {
-                                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=800&auto=format&fit=crop';
+                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
                                     }}
                                   />
                                 ) : (
@@ -2514,7 +2542,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="w-full h-full object-cover object-center"
                                     referrerPolicy="no-referrer"
                                     onError={(e) => {
-                                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop';
+                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
                                     }}
                                   />
                                 ) : (

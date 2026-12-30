@@ -47,11 +47,13 @@ export const GetInTouchSection: React.FC<GetInTouchSectionProps> = ({ data }) =>
     <section id="get-in-touch" className="relative py-16 sm:py-24 lg:py-32 bg-black overflow-hidden border-t border-neutral-800 scroll-mt-16">
       {/* Background Hero Banner with High Contrast Atmosphere */}
       <div className="absolute inset-0 z-0">
-        <img
-          src={data.backgroundImage}
-          alt="Get In Touch Fitness Backdrop"
-          className="w-full h-full object-cover object-center"
-        />
+        {data.backgroundImage && (
+          <img
+            src={data.backgroundImage}
+            alt="Get In Touch Fitness Backdrop"
+            className="w-full h-full object-cover object-center"
+          />
+        )}
         <div className="absolute inset-0 bg-black/80" />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/75 to-black/85" />
         <div className="absolute inset-0 bg-radial from-transparent via-black/50 to-black" />
