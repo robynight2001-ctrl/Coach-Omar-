@@ -281,7 +281,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       currentLangDisplay: 'English',
     },
     hero: {
-      badge: 'تدريب احترافي أونلاين وحضوري',
+      badge: '',
       mainTitle: 'كوتش عمر العطار',
       highlightText: '[ اصنع نسختك الأقوى ]',
       subheadline: 'حوّل جسمك، طوّر التزامك، وأطلق أقصى إمكانياتك مع تدريب وتغذية مخصصة 100% لتحقيق هدفك',
@@ -687,7 +687,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       currentLangDisplay: 'العربية',
     },
     hero: {
-      badge: 'ELITE ONLINE & IN-PERSON COACHING',
+      badge: '',
       mainTitle: 'COACH OMAR ELATTAR',
       highlightText: '[ BE YOURSELF ]',
       subheadline: 'TRANSFORM YOUR PHYSIQUE, ELEVATE YOUR DISCIPLINE, UNLEASH YOUR TRUE POTENTIAL WITH 100% CUSTOMIZED PROTOCOLS',
@@ -1092,4 +1092,4 @@ Check-in Schedule:
   },
 };
 
-export const OFFICIAL_LOGO_URL = 'https://i.postimg.cc/8zSB2bV3/1000243021-removebg-preview.png';
+export const OFFICIAL_LOGO_URL = 'https://i.postimg.cc/HntBdtSp/1000291401.png';

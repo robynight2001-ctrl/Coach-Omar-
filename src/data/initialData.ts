@@ -2,7 +2,7 @@ import { SiteConfig } from '../types/fitness';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   hero: {
-    badge: 'ELITE ONLINE & IN-PERSON COACHING',
+    badge: '',
     mainTitle: 'COACH OMAR ELATTAR',
     highlightText: '[ BE YOURSELF ]',
     subheadline: 'TRANSFORM YOUR PHYSIQUE, ELEVATE YOUR DISCIPLINE, UNLEASH YOUR TRUE POTENTIAL',

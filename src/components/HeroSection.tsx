@@ -22,6 +22,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ data, onJoinClick }) =
   const rawMainTitle = data.mainTitle || t.hero.mainTitle;
   const heroCoachName = replaceLegacyBrandText(rawMainTitle);
 
+  const rawBadge = (data.badge || t.hero.badge || '').trim();
+  const displayBadge =
+    /^elite\s+online\s*&\s*in-person\s+coaching$/i.test(rawBadge) ||
+    rawBadge === 'تدريب احترافي أونلاين وحضوري' ||
+    rawBadge === 'تدريب أونلاين وحضوري احترافي'
+      ? ''
+      : rawBadge;
+
   const currentOverlayDarkness = data.overlayDarkness ?? 0;
 
   return (
@@ -72,11 +80,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ data, onJoinClick }) =
 
       {/* Main Content Box */}
       <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center justify-center w-full">
-        {/* Badge */}
-        <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-neutral-900/90 border border-[#E50914]/45 text-[#FF4D57] text-[11px] sm:text-sm font-bold tracking-wider sm:tracking-widest uppercase mb-5 sm:mb-8 shadow-[0_0_15px_rgba(229,9,20,0.2)] max-w-full">
-          <span className="w-2 h-2 rounded-full bg-[#E50914] animate-ping shrink-0" />
-          <span className="truncate">{data.badge || t.hero.badge}</span>
-        </div>
+        {/* Badge (hidden when empty) */}
+        {displayBadge && (
+          <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-neutral-900/90 border border-[#E50914]/45 text-[#FF4D57] text-[11px] sm:text-sm font-bold tracking-wider sm:tracking-widest uppercase mb-5 sm:mb-8 shadow-[0_0_15px_rgba(229,9,20,0.2)] max-w-full">
+            <span className="w-2 h-2 rounded-full bg-[#E50914] animate-ping shrink-0" />
+            <span className="truncate">{displayBadge}</span>
+          </div>
+        )}
 
         {/* Coach Name Subheading */}
         <p className="font-heading font-bold text-lg sm:text-2xl md:text-3xl text-neutral-200 tracking-widest uppercase mb-2 px-2">

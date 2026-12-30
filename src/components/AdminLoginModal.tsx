@@ -13,7 +13,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { isRTL } = useLanguage();
+  const { isRTL, logoUrl } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,8 +96,12 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         <div className="p-5 sm:p-8">
           {/* Logo & Title */}
           <div className="text-center space-y-3 mb-6">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-neutral-900 border border-[#E50914]/40 shadow-[0_0_20px_rgba(229,9,20,0.2)] mx-auto">
-              <Lock className="w-7 h-7 text-[#E50914]" />
+            <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-neutral-900 border border-[#E50914]/40 shadow-[0_0_20px_rgba(229,9,20,0.2)] mx-auto p-2.5">
+              <img
+                src={logoUrl}
+                alt={isRTL ? 'شعار كوتش عمر العطار' : 'Coach Omar Elattar Logo'}
+                className="w-full h-full object-contain"
+              />
             </div>
 
             <div>

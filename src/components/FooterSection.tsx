@@ -15,7 +15,7 @@ interface FooterSectionProps {
 }
 
 export const FooterSection: React.FC<FooterSectionProps> = ({ onOpenDashboard, onOpenLegal }) => {
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, logoUrl } = useLanguage();
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -29,7 +29,11 @@ export const FooterSection: React.FC<FooterSectionProps> = ({ onOpenDashboard, o
           {/* Brand Col */}
           <div className="md:col-span-5 space-y-2.5 text-center md:text-start">
             <div className="flex items-center justify-center md:justify-start gap-2.5">
-              <span className="w-2.5 h-8 rounded-sm bg-[#E50914] shadow-[0_0_12px_rgba(229,9,20,0.55)] shrink-0" />
+              <img
+                src={logoUrl}
+                alt={t.footer.brandName}
+                className="h-10 sm:h-12 w-auto object-contain shrink-0"
+              />
               <span className="font-heading font-black text-2xl sm:text-3xl text-white tracking-wider uppercase">
                 {t.footer.brandName}
               </span>

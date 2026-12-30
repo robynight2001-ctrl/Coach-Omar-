@@ -89,9 +89,15 @@ function normalizeSavedConfig(data: any): SiteConfig {
       ? aboutData.secondaryPhoto
       : (aboutData.secondaryImage ?? '');
 
+  const rawBadge = typeof heroData.badge === 'string' ? heroData.badge.trim() : '';
+  const isRemovedTagline =
+    /^elite\s+online\s*&\s*in-person\s+coaching$/i.test(rawBadge) ||
+    rawBadge === 'تدريب احترافي أونلاين وحضوري' ||
+    rawBadge === 'تدريب أونلاين وحضوري احترافي';
+
   const merged: SiteConfig = {
     hero: {
-      badge: heroData.badge ?? '',
+      badge: isRemovedTagline ? '' : rawBadge,
       mainTitle: heroData.mainTitle ?? '',
       highlightText: heroData.highlightText ?? '',
       subheadline: heroData.subheadline ?? '',

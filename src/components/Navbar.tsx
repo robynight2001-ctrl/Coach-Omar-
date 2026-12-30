@@ -9,7 +9,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenCheckout }) => {
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, toggleLanguage, t, logoUrl } = useLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -47,13 +47,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCheckout }) => {
       }`}
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
-        {/* Brand Logo Text */}
+        {/* Brand Logo */}
         <a
           href="#"
           className="flex items-center gap-2 sm:gap-2.5 group select-none min-w-0"
           title={language === 'ar' ? 'كوتش عمر العطار' : 'Coach Omar Elattar'}
         >
-          <span className="w-2.5 h-8 sm:h-9 rounded-sm bg-[#E50914] shadow-[0_0_14px_rgba(229,9,20,0.6)] shrink-0" />
+          <img
+            src={logoUrl}
+            alt={language === 'ar' ? 'شعار كوتش عمر العطار' : 'Coach Omar Elattar Logo'}
+            className="h-9 sm:h-11 md:h-12 w-auto max-w-[110px] sm:max-w-[130px] object-contain shrink-0 transition-transform duration-200 group-hover:scale-105"
+          />
           <span className="font-heading font-black text-base sm:text-xl md:text-2xl xl:text-[26px] text-white tracking-wide uppercase truncate">
             {language === 'ar' ? 'كوتش عمر العطار' : 'Coach Omar Elattar'}
           </span>
@@ -111,6 +115,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCheckout }) => {
       {/* Mobile Dropdown Menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden bg-[#0e0e0e] border-b border-neutral-800 px-4 sm:px-5 pt-3 pb-5 mt-2.5 space-y-3 shadow-2xl">
+          <div className="flex items-center gap-2.5 px-2 pb-2.5 border-b border-neutral-800/80">
+            <img
+              src={logoUrl}
+              alt={language === 'ar' ? 'شعار كوتش عمر العطار' : 'Coach Omar Elattar Logo'}
+              className="h-9 w-auto object-contain shrink-0"
+            />
+            <span className="font-heading font-black text-base text-white tracking-wide uppercase truncate">
+              {language === 'ar' ? 'كوتش عمر العطار' : 'Coach Omar Elattar'}
+            </span>
+          </div>
           <div className="flex flex-col space-y-1.5">
             {navLinks.map((link) => (
               <a
