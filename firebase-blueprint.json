@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "Site Configuration",
+      "description": "Full dynamic configuration and content for Coach Omar Elattar website",
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "object",
+          "description": "Hero section content, headlines, background media and CTA"
+        },
+        "about": {
+          "type": "object",
+          "description": "About Coach Omar Elattar section, bio, credentials, badges, stats"
+        },
+        "subscription": {
+          "type": "object",
+          "description": "Reels and video workouts section, videos, titles"
+        },
+        "calculator": {
+          "type": "object",
+          "description": "Calorie calculator section badge, title, subtitle, and CTA"
+        },
+        "plans": {
+          "type": "object",
+          "description": "Membership packages, durations, discounts, and pricing"
+        },
+        "paymentInfo": {
+          "type": "object",
+          "description": "Payment and transfer methods, bank details, InstaPay, Vodafone Cash, currency conversion"
+        },
+        "transformations": {
+          "type": "object",
+          "description": "Client transformation gallery section and items"
+        },
+        "choices": {
+          "type": "object",
+          "description": "Healthier choices pillars and benefits"
+        },
+        "contact": {
+          "type": "object",
+          "description": "Contact info, social media links, and intake form settings"
+        },
+        "footer": {
+          "type": "object",
+          "description": "Footer links, copyright, and brand settings"
+        },
+        "_lastUpdated": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of last configuration update"
+        },
+        "_timestamp": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp of last configuration update"
+        }
+      },
+      "required": ["hero", "about", "plans", "transformations", "contact", "footer"]
+    },
+    "CustomerRegistration": {
+      "title": "Customer Registration",
+      "description": "Registered customer leads and subscription intake",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique registration ID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer full name"
+        },
+        "countryCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "description": "Country ISO code"
+        },
+        "countryDialCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "description": "Country dial code"
+        },
+        "countryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Selected country name"
+        },
+        "rawPhoneNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Local phone number"
+        },
+        "fullInternationalPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "description": "Full E.164 phone with dial code"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Optional customer email address"
+        },
+        "selectedPlanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Selected plan identifier"
+        },
+        "selectedPlanName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Plan title"
+        },
+        "selectedPlanDuration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Selected commitment duration label"
+        },
+        "selectedPlanPrice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Formatted selling price and discount text"
+        },
+        "fitnessGoal": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional stated fitness goal"
+        },
+        "trainingExperience": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional stated training experience level"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional registration notes"
+        },
+        "status": {
+          "type": "string",
+          "description": "Order processing status",
+          "enum": ["new", "contacted", "confirmed", "active", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "ISO timestamp string"
+        },
+        "createdAtTimestamp": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp"
+        },
+        "_serverTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp set on creation"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "countryCode",
+        "countryDialCode",
+        "countryName",
+        "rawPhoneNumber",
+        "fullInternationalPhone",
+        "selectedPlanId",
+        "selectedPlanName",
+        "selectedPlanDuration",
+        "selectedPlanPrice",
+        "status",
+        "createdAt",
+        "createdAtTimestamp",
+        "_serverTimestamp"
+      ]
+    }
+  },
+  "firestore": {
+    "/site_config/{configId}": {
+      "schema": "SiteConfig",
+      "description": "Global website configuration, content, media, prices, and settings"
+    },
+    "/customers/{customerId}": {
+      "schema": "CustomerRegistration",
+      "description": "Customer registrations, leads, and orders"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Coach Elattar ",
+  "description": "Coach El Attar is a dedicated fitness coach who helps people achieve their fitness goals, build strength, improve their health, and develop a stronger, healthier lifestyle.\n",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
